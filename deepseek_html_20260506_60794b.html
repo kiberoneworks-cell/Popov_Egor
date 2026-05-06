@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Тетрис — классическая игра</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0a0f1e 0%, #0c1222 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Monaco', 'Courier New', monospace;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: rgba(10, 20, 30, 0.65);
+            backdrop-filter: blur(2px);
+            border-radius: 48px;
+            padding: 20px 25px;
+            box-shadow: 0 20px 35px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(72, 187, 255, 0.3);
+        }
+
+        .tetris-panel {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        /* основное поле */
+        .board-section {
+            position: relative;
+        }
+
+        canvas#boardCanvas {
+            background-color: #03060c;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5), inset 0 0 0 2px #2d4f6e;
+            border-radius: 12px;
+            display: block;
+            width: 300px;
+            height: 600px;
+        }
+
+        /* инфо-панель */
+        .info-panel {
+            background: #07121ecc;
+            backdrop-filter: blur(4px);
+            border-radius: 28px;
+            padding: 20px 25px;
+            min-width: 160px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            border: 1px solid #24a0ed40;
+            box-shadow: 0 8px 18px rgba(0,0,0,0.3);
+        }
+
+        .next-piece {
+            text-align: center;
+            background: #010a13;
+            padding: 15px 10px;
+            border-radius: 24px;
+            width: 100%;
+        }
+
+        .next-piece h3 {
+            margin: 0 0 12px 0;
+            font-size: 1.2rem;
+            letter-spacing: 2px;
+            color: #8bcbff;
+            text-transform: uppercase;
+            font-weight: 500;
+            text-shadow: 0 0 3px #0088ff;
+        }
+
+        canvas#nextCanvas {
+            background-color: #03060c;
+            border-radius: 16px;
+            display: block;
+            margin: 0 auto;
+            box-shadow: inset 0 0 0 1px #2d5f7e, 0 5px 12px black;
+            width: 120px;
+            height: 120px;
+        }
+
+        .stats {
+            width: 100%;
+            background: #030b14;
+            padding: 12px 15px;
+            border-radius: 28px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .stats div {
+            margin: 12px 0;
+            color: #eef5ff;
+            font-size: 1.4rem;
+            font-family: 'Monaco', monospace;
+        }
+
+        .stats span {
+            color: #ffd966;
+            font-size: 2rem;
+            font-weight: 800;
+            display: inline-block;
+            min-width: 90px;
+            background: #00000055;
+            padding: 4px 10px;
+            border-radius: 40px;
+            letter-spacing: 1px;
+        }
+
+        .stats label {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            background: #1e3a5f;
+            padding: 4px 12px;
+            border-radius: 60px;
+            color: #bbe1ff;
+        }
+
+        button {
+            background: #1f3f5c;
+            border: none;
+            font-size: 1.2rem;
+            font-weight: bold;
+            font-family: inherit;
+            padding: 10px 20px;
+            width: 100%;
+            border-radius: 60px;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 5px 0 #0a1a2a;
+            letter-spacing: 1px;
+        }
+
+        button:hover {
+            background: #2d6a8f;
+            transform: translateY(-2px);
+            box-shadow: 0 7px 0 #0a1a2a;
+        }
+
+        button:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #0a1a2a;
+        }
+
+        .game-status {
+            font-size: 0.9rem;
+            font-weight: bold;
+            background: #000b15aa;
+            padding: 6px 12px;
+            border-radius: 60px;
+            color: #ffbc6e;
+        }
+
+        .controls-tip {
+            font-size: 0.7rem;
+            text-align: center;
+            color: #6d92b0;
+            margin-top: 5px;
+        }
+
+        @media (max-width: 550px) {
+            .tetris-panel { gap: 15px; }
+            .info-panel { padding: 15px; min-width: 130px; }
+            .stats div { font-size: 1.1rem; }
+            .stats span { font-size: 1.5rem; min-width: 70px; }
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <div class="tetris-panel">
+        <div class="board-section">
+            <canvas id="boardCanvas" width="300" height="600"></canvas>
+        </div>
+        <div class="info-panel">
+            <div class="next-piece">
+                <h3>✦ next ✦</h3>
+                <canvas id="nextCanvas" width="120" height="120"></canvas>
+            </div>
+            <div class="stats">
+                <div><label>🎯 СЧЁТ</label><br><span id="scoreValue">0</span></div>
+                <div><label>📊 ЛИНИИ</label><br><span id="linesValue">0</span></div>
+                <div><label>⚡ УРОВЕНЬ</label><br><span id="levelValue">0</span></div>
+            </div>
+            <button id="resetButton">🔄 НОВАЯ ИГРА</button>
+            <div class="game-status" id="gameStatusText">▶ ИГРА АКТИВНА</div>
+            <div class="controls-tip">
+                ◀  ▶  ▼  |  ▲ поворот | ␣ хард-дроп
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function(){
+        // ---------- НАСТРОЙКИ ИГРЫ ----------
+        const COLS = 10;
+        const ROWS = 20;
+        const BLOCK_SIZE = 30;     // px
+        
+        // canvas элементы
+        const boardCanvas = document.getElementById('boardCanvas');
+        const ctx = boardCanvas.getContext('2d');
+        const nextCanvas = document.getElementById('nextCanvas');
+        const nextCtx = nextCanvas.getContext('2d');
+        
+        // DOM элементы
+        const scoreSpan = document.getElementById('scoreValue');
+        const linesSpan = document.getElementById('linesValue');
+        const levelSpan = document.getElementById('levelValue');
+        const resetBtn = document.getElementById('resetButton');
+        const gameStatusSpan = document.getElementById('gameStatusText');
+        
+        // ---------- ФИГУРЫ (ТЕТРОМИНО) ----------
+        const TETROMINOS = [
+            {   // I
+                shape: [
+                    [0,0,0,0],
+                    [1,1,1,1],
+                    [0,0,0,0],
+                    [0,0,0,0]
+                ],
+                color: '#1cd4e8'  // циан
+            },
+            {   // O
+                shape: [
+                    [0,0,0,0],
+                    [0,1,1,0],
+                    [0,1,1,0],
+                    [0,0,0,0]
+                ],
+                color: '#f7e476'  // жёлтый
+            },
+            {   // T
+                shape: [
+                    [0,0,0,0],
+                    [0,1,0,0],
+                    [1,1,1,0],
+                    [0,0,0,0]
+                ],
+                color: '#c972e8'  // фиолетовый
+            },
+            {   // S
+                shape: [
+                    [0,0,0,0],
+                    [0,1,1,0],
+                    [1,1,0,0],
+                    [0,0,0,0]
+                ],
+                color: '#6fcf97'  // зелёный
+            },
+            {   // Z
+                shape: [
+                    [0,0,0,0],
+                    [1,1,0,0],
+                    [0,1,1,0],
+                    [0,0,0,0]
+                ],
+                color: '#e66767'  // красный
+            },
+            {   // L
+                shape: [
+                    [0,0,0,0],
+                    [1,0,0,0],
+                    [1,1,1,0],
+                    [0,0,0,0]
+                ],
+                color: '#f0a35e'  // оранжевый
+            },
+            {   // J
+                shape: [
+                    [0,0,0,0],
+                    [0,0,1,0],
+                    [1,1,1,0],
+                    [0,0,0,0]
+                ],
+                color: '#5ba4f0'  // синий
+            }
+        ];
+        
+        // ---------- ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ----------
+        let board = [];          // 2D массив (ROWS x COLS) хранит цвет или null (пусто)
+        let activePiece = null;  // { shape, color, x, y }
+        let nextPiece = null;     // следующий тетрамино (объект с shape, color)
+        let score = 0;
+        let totalLines = 0;
+        let level = 0;
+        let gameActive = true;
+        let gameInterval = null;
+        let baseDelay = 500;      // задержка между тиками (мс), будет пересчитываться от level
+        
+        // вспомогательные функции
+        function getRandomTetromino() {
+            const idx = Math.floor(Math.random() * TETROMINOS.length);
+            const original = TETROMINOS[idx];
+            // глубокое копирование формы
+            const shapeCopy = original.shape.map(row => [...row]);
+            return {
+                shape: shapeCopy,
+                color: original.color
+            };
+        }
+        
+        // инициализация / очистка доски
+        function initBoard() {
+            board = Array(ROWS).fill().map(() => Array(COLS).fill(null));
+        }
+        
+        // вычисление задержки от уровня (скорость падения)
+        function getDelayFromLevel(lvl) {
+            let delay = 500 - lvl * 28;
+            if (delay < 120) delay = 120;
+            if (delay > 500) delay = 500;
+            return delay;
+        }
+        
+        // обновить интервал игры в соответствии с текущим уровнем
+        function restartGameInterval() {
+            if (gameInterval) {
+                clearInterval(gameInterval);
+                gameInterval = null;
+            }
+            if (!gameActive) return;
+            const delay = getDelayFromLevel(level);
+            gameInterval = setInterval(() => {
+                if (!gameActive) return;
+                movePieceDown();
+            }, delay);
+        }
+        
+        // обновить отображение счета/линий/уровня
+        function updateUI() {
+            scoreSpan.innerText = score;
+            linesSpan.innerText = totalLines;
+            levelSpan.innerText = level;
+        }
+        
+        // пересчет уровня на основе убранных линий
+        function updateLevelFromLines() {
+            const newLevel = Math.floor(totalLines / 10);
+            if (newLevel !== level) {
+                level = newLevel;
+                updateUI();
+                // меняем скорость только если игра активна
+                if (gameActive) {
+                    restartGameInterval();
+                }
+            } else {
+                updateUI();
+            }
+        }
+        
+        // Добавление очков за линии (классическая формула без множителя уровня, но динамика)
+        function addScoreForLines(linesCleared) {
+            let points = 0;
+            switch(linesCleared) {
+                case 1: points = 40; break;
+                case 2: points = 100; break;
+                case 3: points = 300; break;
+                case 4: points = 1200; break;
+                default: points = 0;
+            }
+            // небольшой бонус от уровня (уровень добавляет азарта)
+            points = points * (level + 1) / 1.5;
+            points = Math.floor(points);
+            if (points === 0 && linesCleared > 0) points = 40 * linesCleared;
+            score += points;
+            updateUI();
+        }
+        
+        // проверка коллизии между активной фигурой и доской / границами
+        function collision(shape, offsetX, offsetY) {
+            for (let row = 0; row < shape.length; row++) {
+                for (let col = 0; col < shape[0].length; col++) {
+                    if (shape[row][col] !== 0) {
+                        const boardX = offsetX + col;
+                        const boardY = offsetY + row;
+                        // вне поля или пересечение с занятой клеткой
+                        if (boardX < 0 || boardX >= COLS || boardY >= ROWS || boardY < 0) {
+                            return true;
+                        }
+                        if (boardY >= 0 && board[boardY][boardX] !== null) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+        
+        // зафиксировать активную фигуру на доске
+        function mergePiece() {
+            if (!activePiece) return;
+            for (let row = 0; row < activePiece.shape.length; row++) {
+                for (let col = 0; col < activePiece.shape[0].length; col++) {
+                    if (activePiece.shape[row][col] !== 0) {
+                        const boardX = activePiece.x + col;
+                        const boardY = activePiece.y + row;
+                        if (boardY >= 0 && boardY < ROWS && boardX >= 0 && boardX < COLS) {
+                            board[boardY][boardX] = activePiece.color;
+                        }
+                    }
+                }
+            }
+            // после слияния проверяем линии
+            const linesCleared = clearLines();
+            if (linesCleared > 0) {
+                totalLines += linesCleared;
+                addScoreForLines(linesCleared);
+                updateLevelFromLines();
+            } else {
+                updateUI();
+            }
+            // генерируем новую фигуру
+            spawnNewPieceFromNext();
+            drawAll();
+            // проверка game over после спавна
+            if (!gameActive) {
+                if (gameInterval) {
+                    clearInterval(gameInterval);
+                    gameInterval = null;
+                }
+                gameStatusSpan.innerText = '💀 GAME OVER 💀';
+                gameStatusSpan.style.color = "#ff9f7c";
+            } else {
+                gameStatusSpan.innerText = '▶ В ИГРЕ';
+                gameStatusSpan.style.color = "#ffbc6e";
+            }
+        }
+        
+        // очистка заполненных линий и сдвиг
+        function clearLines() {
+            let linesRemoved = 0;
+            for (let row = ROWS-1; row >= 0; ) {
+                let full = true;
+                for (let col = 0; col < COLS; col++) {
+                    if (board[row][col] === null) {
+                        full = false;
+                        break;
+                    }
+                }
+                if (full) {
+                    // удаляем строку: сдвигаем всё вниз
+                    for (let r = row; r > 0; r--) {
+                        board[r] = [...board[r-1]];
+                    }
+                    board[0] = Array(COLS).fill(null);
+                    linesRemoved++;
+                    // проверяем эту же строку снова (теперь это бывшая строка сверху)
+                } else {
+                    row--;
+                }
+            }
+            return linesRemoved;
+        }
+        
+        // перемещение фигуры вниз (тик)
+        function movePieceDown() {
+            if (!gameActive || !activePiece) return false;
+            activePiece.y += 1;
+            if (collision(activePiece.shape, activePiece.x, activePiece.y)) {
+                activePiece.y -= 1;
+                mergePiece();
+                drawAll();
+                return false;
+            }
+            drawAll();
+            return true;
+        }
+        
+        // перемещение влево/вправо
+        function movePieceHorizontal(dx) {
+            if (!gameActive || !activePiece) return;
+            activePiece.x += dx;
+            if (collision(activePiece.shape, activePiece.x, activePiece.y)) {
+                activePiece.x -= dx;
+            }
+            drawAll();
+        }
+        
+        // вращение фигуры с коррекцией (простые смещения)
+        function rotatePiece() {
+            if (!gameActive || !activePiece) return;
+            const oldShape = activePiece.shape;
+            // поворот матрицы 90°
+            const rotated = oldShape[0].map((_, idx) => oldShape.map(row => row[idx]).reverse());
+            const originalShape = activePiece.shape;
+            activePiece.shape = rotated;
+            
+            if (collision(activePiece.shape, activePiece.x, activePiece.y)) {
+                // попробуем сместить влево/вправо для удобства
+                for (let offset of [-1, 1, -2, 2]) {
+                    activePiece.x += offset;
+                    if (!collision(activePiece.shape, activePiece.x, activePiece.y)) {
+                        drawAll();
+                        return;
+                    }
+                    activePiece.x -= offset;
+                }
+                // не удалось — откатываем
+                activePiece.shape = originalShape;
+            }
+            drawAll();
+        }
+        
+        // хард-дроп
+        function hardDrop() {
+            if (!gameActive || !activePiece) return;
+            while (true) {
+                activePiece.y += 1;
+                if (collision(activePiece.shape, activePiece.x, activePiece.y)) {
+                    activePiece.y -= 1;
+                    break;
+                }
+            }
+            mergePiece();  // фиксация и генерация следующей
+            drawAll();
+        }
+        
+        // спавн новой фигуры из nextPiece и генерация следующей
+        function spawnNewPieceFromNext() {
+            if (!nextPiece) {
+                nextPiece = getRandomTetromino();
+            }
+            // текущая становится next, а next новая
+            const newPiece = {
+                shape: nextPiece.shape.map(row => [...row]),
+                color: nextPiece.color,
+                x: Math.floor((COLS - nextPiece.shape[0].length) / 2),
+                y: 0
+            };
+            activePiece = newPiece;
+            // создать следующий рандомный
+            nextPiece = getRandomTetromino();
+            
+            // проверка на game over (если сразу коллизия после спавна)
+            if (collision(activePiece.shape, activePiece.x, activePiece.y)) {
+                gameActive = false;
+                if (gameInterval) {
+                    clearInterval(gameInterval);
+                    gameInterval = null;
+                }
+                gameStatusSpan.innerText = '💀 GAME OVER 💀';
+                gameStatusSpan.style.color = "#ff9f7c";
+                activePiece = null;
+            } else {
+                gameActive = true;
+                if (!gameInterval && gameActive) {
+                    restartGameInterval();
+                }
+                gameStatusSpan.innerText = '▶ В ИГРЕ';
+                gameStatusSpan.style.color = "#ffbc6e";
+            }
+            drawAll();
+        }
+        
+        // ---------- ОТРИСОВКА ----------
+        function drawBoardAndPiece() {
+            ctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
+            // рисуем сетку и заполненные блоки
+            for (let row = 0; row < ROWS; row++) {
+                for (let col = 0; col < COLS; col++) {
+                    const color = board[row][col];
+                    const x = col * BLOCK_SIZE;
+                    const y = row * BLOCK_SIZE;
+                    if (color) {
+                        ctx.fillStyle = color;
+                        ctx.fillRect(x, y, BLOCK_SIZE-0.5, BLOCK_SIZE-0.5);
+                        ctx.shadowBlur = 0;
+                        ctx.fillStyle = 'rgba(255,255,255,0.25)';
+                        ctx.fillRect(x+2, y+2, BLOCK_SIZE-5, 3);
+                    } else {
+                        ctx.fillStyle = '#08131f';
+                        ctx.fillRect(x, y, BLOCK_SIZE-0.5, BLOCK_SIZE-0.5);
+                        ctx.strokeStyle = '#1b3853';
+                        ctx.strokeRect(x, y, BLOCK_SIZE-0.5, BLOCK_SIZE-0.5);
+                    }
+                }
+            }
+            // рисуем активную фигуру
+            if (activePiece && gameActive) {
+                const shape = activePiece.shape;
+                for (let row = 0; row < shape.length; row++) {
+                    for (let col = 0; col < shape[0].length; col++) {
+                        if (shape[row][col] !== 0) {
+                            const x = (activePiece.x + col) * BLOCK_SIZE;
+                            const y = (activePiece.y + row) * BLOCK_SIZE;
+                            ctx.fillStyle = activePiece.color;
+                            ctx.fillRect(x, y, BLOCK_SIZE-0.5, BLOCK_SIZE-0.5);
+                            ctx.fillStyle = 'rgba(255,255,255,0.4)';
+                            ctx.fillRect(x+2, y+2, BLOCK_SIZE-6, 4);
+                            // обводка
+                            ctx.strokeStyle = '#fff6';
+                            ctx.strokeRect(x, y, BLOCK_SIZE-0.5, BLOCK_SIZE-0.5);
+                        }
+                    }
+                }
+            }
+            
+            // если игра закончена, наложим полупрозрачную затемненную маску и текст
+            if (!gameActive) {
+                ctx.fillStyle = 'rgba(0,0,0,0.65)';
+                ctx.fillRect(0, 0, boardCanvas.width, boardCanvas.height);
+                ctx.font = 'bold 20px "Segoe UI", monospace';
+                ctx.fillStyle = '#ffbc7a';
+                ctx.shadowBlur = 0;
+                ctx.fillText('GAME OVER', 70, 280);
+                ctx.font = '12px monospace';
+                ctx.fillStyle = '#aaa';
+                ctx.fillText('нажми "новая игра"', 88, 340);
+            }
+        }
+        
+        function drawNextPiece() {
+            nextCtx.clearRect(0, 0, 120, 120);
+            nextCtx.fillStyle = '#03060c';
+            nextCtx.fillRect(0, 0, 120, 120);
+            if (nextPiece) {
+                const shape = nextPiece.shape;
+                const color = nextPiece.color;
+                const blockW = 30;
+                const shapeCols = shape[0].length;
+                const shapeRows = shape.length;
+                const offsetX = (120 - (shapeCols * 30)) / 2;
+                const offsetY = (120 - (shapeRows * 30)) / 2;
+                for (let row = 0; row < shapeRows; row++) {
+                    for (let col = 0; col < shapeCols; col++) {
+                        if (shape[row][col]) {
+                            const x = offsetX + col * blockW;
+                            const y = offsetY + row * blockW;
+                            nextCtx.fillStyle = color;
+                            nextCtx.fillRect(x, y, blockW-1, blockW-1);
+                            nextCtx.fillStyle = 'rgba(255,255,255,0.3)';
+                            nextCtx.fillRect(x+2, y+2, blockW-5, 5);
+                            nextCtx.strokeStyle = '#ffffff66';
+                            nextCtx.strokeRect(x, y, blockW-1, blockW-1);
+                        }
+                    }
+                }
+            }
+        }
+        
+        function drawAll() {
+            drawBoardAndPiece();
+            drawNextPiece();
+        }
+        
+        // ---------- СБРОС ИГРЫ (НОВАЯ ИГРА)----------
+        function resetGame() {
+            // остановить старый интервал
+            if (gameInterval) {
+                clearInterval(gameInterval);
+                gameInterval = null;
+            }
+            // сброс данных
+            initBoard();
+            score = 0;
+            totalLines = 0;
+            level = 0;
+            gameActive = true;
+            // случайные фигуры
+            nextPiece = getRandomTetromino();
+            // создать активную фигуру из следующей и новый next
+            activePiece = null;
+            spawnNewPieceFromNext();   // создаст active из next + новый next, проверит game over
+            // доп. защита: если после спавна gameActive вдруг false (что маловероятно при пустой доске)
+            if (!gameActive) {
+                // форс-исправление: повторный сброс доски
+                initBoard();
+                gameActive = true;
+                nextPiece = getRandomTetromino();
+                activePiece = null;
+                spawnNewPieceFromNext();
+            }
+            updateUI();
+            updateLevelFromLines();  // уровень 0
+            restartGameInterval();
+            drawAll();
+            gameStatusSpan.innerText = '▶ В ИГРЕ';
+            gameStatusSpan.style.color = "#ffbc6e";
+        }
+        
+        // ---------- УПРАВЛЕНИЕ С КЛАВИАТУРЫ ----------
+        function handleKeyDown(e) {
+            if (!gameActive && e.code !== 'Space' && e.code !== 'KeyR') {
+                // если игра окончена, только новая игра через кнопку или можно сделать кнопку R
+                if (e.code === 'Space') e.preventDefault();
+                return;
+            }
+            const key = e.code;
+            // предотвращаем скролл
+            if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Space') {
+                e.preventDefault();
+            }
+            
+            switch (key) {
+                case 'ArrowLeft': movePieceHorizontal(-1); break;
+                case 'ArrowRight': movePieceHorizontal(1); break;
+                case 'ArrowDown': movePieceDown(); break;
+                case 'ArrowUp': rotatePiece(); break;
+                case 'Space': hardDrop(); break;
+                default: break;
+            }
+        }
+        
+        // также добавим поддержку кнопки новой игры через сочетание (необязательно)
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'KeyN') {
+                e.preventDefault();
+                resetGame();
+            }
+        });
+        
+        // инициализация событий
+        function initEventListeners() {
+            window.addEventListener('keydown', handleKeyDown);
+            resetBtn.addEventListener('click', () => {
+                resetGame();
+            });
+        }
+        
+        // ---------- СТАРТ ИГРЫ ----------
+        function startGame() {
+            initBoard();
+            gameActive = true;
+            score = 0;
+            totalLines = 0;
+            level = 0;
+            updateUI();
+            nextPiece = getRandomTetromino();
+            // спавн первой активной фигуры
+            activePiece = null;
+            spawnNewPieceFromNext();
+            if (!gameActive) {
+                // аварийно, но починим
+                initBoard();
+                gameActive = true;
+                nextPiece = getRandomTetromino();
+                spawnNewPieceFromNext();
+            }
+            restartGameInterval();
+            drawAll();
+            gameStatusSpan.innerText = '▶ В ИГРЕ';
+        }
+        
+        initEventListeners();
+        startGame();
+    })();
+</script>
+</body>
+</html>
